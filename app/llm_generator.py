@@ -1,4 +1,4 @@
-﻿import os
+import os
 import json
 from dotenv import load_dotenv
 from google import genai
@@ -19,7 +19,7 @@ def generate_review_response(
             aspects=aspects,
             urgency=urgency,
             public_reply=f"Thank you for your feedback, {req.reviewer_name}. We appreciate you visiting {req.business_name} and are reviewing {', '.join(aspects)}.",
-            owner_whatsapp_alert=f"[{urgency} Urgency] {req.rating}★ review on {', '.join(aspects)}.",
+            owner_whatsapp_alert=f"[{urgency} Urgency] {req.rating}? review on {', '.join(aspects)}.",
         )
 
     client = genai.Client(api_key=api_key)
@@ -38,7 +38,7 @@ Return ONLY valid JSON with two keys:
 2. "owner_whatsapp_alert": A crisp 1-2 sentence WhatsApp alert for the business owner summarizing what went wrong and what action to take.
 """
     response = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.8-flash",
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",

@@ -1,4 +1,4 @@
-﻿name: Reputation Engine CI/CD
+name: Reputation Engine CI/CD
 
 on:
   push:
@@ -23,7 +23,7 @@ jobs:
         run: |
           pip install --upgrade pip
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install fastapi uvicorn pydantic python-dotenv qdrant-client sentence-transformers groq pytest httpx transformers
+          pip install fastapi uvicorn pydantic python-dotenv qdrant-client sentence-transformers google-genai pytest httpx transformers
 
       - name: Run API & Tone Guardrail Tests
         env:
