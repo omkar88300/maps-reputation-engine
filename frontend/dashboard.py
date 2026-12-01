@@ -1,13 +1,13 @@
-﻿import os
+import os
 import urllib.parse
 import streamlit as st
 import pandas as pd
 from app.schemas import ReviewRequest
-from app.ml_inference import AspectClassifier
+from app.ml_inference import AspectClassifier, compute_urgency
 from app.rag_pipeline import index_brand_docs, retrieve_brand_context
 from app.llm_generator import generate_review_response
 
-st.set_page_config(page_title="Google Maps Reputation Engine", page_icon="⭐", layout="wide")
+st.set_page_config(page_title="Google Maps Reputation Engine", page_icon="?", layout="wide")
 
 @st.cache_resource
 def load_classifier():
@@ -18,7 +18,7 @@ classifier = load_classifier()
 
 # --- Sidebar: Custom Business Brand Policy Setup ---
 with st.sidebar:
-    st.header("🏢 Business Profile & Policy")
+    st.header("?? Business Profile & Policy")
     st.caption("Customize recovery rules for any local business (indexed live into Qdrant RAG).")
     biz_name_cfg = st.text_input("Business Name", value="Koregaon Brew & Bites", key="cfg_biz")
     tone_cfg = st.selectbox("Brand Voice", ["Warm, empathetic, solution-oriented", "Professional & formal", "Friendly & energetic"])
@@ -27,7 +27,7 @@ with st.sidebar:
         value="For 1-2 star reviews involving service_speed, hygiene, or product_quality, apologize sincerely without excuses and offer a complimentary specialty coffee or dessert voucher on their next visit.",
         height=130,
     )
-    if st.button("💾 Save & Index Brand Policy"):
+    if st.button("?? Save & Index Brand Policy"):
         os.makedirs("data/brand_knowledge", exist_ok=True)
         safe_slug = "".join(c.lower() if c.isalnum() else "_" for c in biz_name_cfg).strip("_")
         policy_path = f"data/brand_knowledge/{safe_slug}_policy.md"
@@ -36,10 +36,10 @@ with st.sidebar:
         index_brand_docs()
         st.success(f"Indexed policy for {biz_name_cfg}!")
 
-st.title("⭐ Google Maps Review & Local Reputation Engine")
+st.title("? Google Maps Review & Local Reputation Engine")
 st.caption("ML Aspect Classification (DistilBERT) + Brand Policy RAG (Qdrant) + GenAI Reply Synthesis (Gemini)")
 
-tab1, tab2 = st.tabs(["💬 Live Review Responder", "📊 Batch Root-Cause Audit"])
+tab1, tab2 = st.tabs(["?? Live Review Responder", "?? Batch Root-Cause Audit"])
 
 with tab1:
     col1, col2 = st.columns([1, 1])
@@ -63,8 +63,8 @@ with tab1:
                     rating=rating,
                     review_text=review_text,
                 )
-                aspects = classifier.predict_aspects(req.review_text)
-                urgency = classifier.compute_urgency(req.rating, aspects)
+                aspects = classifier.predict(req.review_text)
+                urgency = compute_urgency(req.rating, aspects)
                 context = retrieve_brand_context(f"{req.business_name} {req.review_text}")
                 result = generate_review_response(req, aspects, urgency, context)
 
@@ -81,7 +81,7 @@ with tab1:
                 st.info(result.owner_whatsapp_alert)
 
             wa_url = f"https://wa.me/?text={urllib.parse.quote(result.owner_whatsapp_alert)}"
-            st.link_button("📲 Send Alert via WhatsApp", wa_url)
+            st.link_button("?? Send Alert via WhatsApp", wa_url)
 
 with tab2:
     st.subheader("Monthly Operational Complaint Breakdown & Batch Reply Generator")
@@ -101,8 +101,8 @@ with tab2:
             rev_rating = int(row["rating"])
             rev_name = str(row.get("reviewer_name", "Customer"))
 
-            aspects = classifier.predict_aspects(rev_text)
-            urgency = classifier.compute_urgency(rev_rating, aspects)
+            aspects = classifier.predict(rev_text)
+            urgency = compute_urgency(rev_rating, aspects)
             for a in aspects:
                 aspect_counts[a] = aspect_counts.get(a, 0) + 1
 
@@ -139,7 +139,7 @@ with tab2:
         audit_df = pd.DataFrame(enriched_rows)
         st.dataframe(audit_df, use_container_width=True)
         st.download_button(
-            "⬇️ Download Full Audit & Replies (CSV)",
+            "?? Download Full Audit & Replies (CSV)",
             data=audit_df.to_csv(index=False).encode("utf-8"),
             file_name="reputation_audit_report.csv",
             mime="text/csv",
