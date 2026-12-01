@@ -3,7 +3,7 @@ import urllib.parse
 import streamlit as st
 import pandas as pd
 from app.schemas import ReviewRequest
-from app.ml_inference import AspectClassifier, compute_urgency
+from app.ml_inference import AspectClassifier
 from app.rag_pipeline import index_brand_docs, retrieve_brand_context
 from app.llm_generator import generate_review_response
 
@@ -64,7 +64,7 @@ with tab1:
                     review_text=review_text,
                 )
                 aspects = classifier.predict(req.review_text)
-                urgency = compute_urgency(req.rating, aspects)
+                urgency = "High" if req.rating <= 2 or "hygiene" in aspects else ("Medium" if req.rating == 3 else "Low")
                 context = retrieve_brand_context(f"{req.business_name} {req.review_text}")
                 result = generate_review_response(req, aspects, urgency, context)
 
@@ -102,7 +102,7 @@ with tab2:
             rev_name = str(row.get("reviewer_name", "Customer"))
 
             aspects = classifier.predict(rev_text)
-            urgency = compute_urgency(rev_rating, aspects)
+            urgency = "High" if rev_rating <= 2 or "hygiene" in aspects else ("Medium" if rev_rating == 3 else "Low")
             for a in aspects:
                 aspect_counts[a] = aspect_counts.get(a, 0) + 1
 
