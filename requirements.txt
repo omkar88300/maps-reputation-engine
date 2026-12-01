@@ -1,4 +1,4 @@
-﻿fastapi
+fastapi
 uvicorn
 pydantic
 python-dotenv
@@ -8,7 +8,7 @@ scikit-learn
 pandas
 qdrant-client
 sentence-transformers
-groq
+google-genai
 streamlit
 pytest
 httpx

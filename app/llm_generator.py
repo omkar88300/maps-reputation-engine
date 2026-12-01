@@ -1,7 +1,8 @@
 ﻿import os
 import json
 from dotenv import load_dotenv
-from groq import Groq
+from google import genai
+from google.genai import types
 from app.schemas import ReviewRequest, ReviewAnalysisResponse
 
 load_dotenv()
@@ -12,8 +13,8 @@ def generate_review_response(
     urgency: str,
     brand_context: str,
 ) -> ReviewAnalysisResponse:
-    api_key = os.getenv("GROQ_API_KEY")
-    if not api_key or api_key.startswith("your_"):
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key or api_key.startswith("PASTE_"):
         return ReviewAnalysisResponse(
             aspects=aspects,
             urgency=urgency,
@@ -21,7 +22,7 @@ def generate_review_response(
             owner_whatsapp_alert=f"[{urgency} Urgency] {req.rating}★ review on {', '.join(aspects)}.",
         )
 
-    client = Groq(api_key=api_key)
+    client = genai.Client(api_key=api_key)
     prompt = f"""
 You are a customer reputation manager for {req.business_name}.
 Follow these brand guidelines strictly:
@@ -36,13 +37,15 @@ Return ONLY valid JSON with two keys:
 1. "public_reply": A warm, polite, SEO-friendly Google Maps reply following the brand recovery rules (never argue or sound defensive).
 2. "owner_whatsapp_alert": A crisp 1-2 sentence WhatsApp alert for the business owner summarizing what went wrong and what action to take.
 """
-    completion = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
-        messages=[{"role": "user", "content": prompt}],
-        response_format={"type": "json_object"},
-        temperature=0.3,
+    response = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+            temperature=0.3,
+        ),
     )
-    parsed = json.loads(completion.choices[0].message.content)
+    parsed = json.loads(response.text)
     return ReviewAnalysisResponse(
         aspects=aspects,
         urgency=urgency,
