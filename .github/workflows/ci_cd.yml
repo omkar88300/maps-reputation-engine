@@ -7,7 +7,7 @@ on:
     branches: [ "main" ]
 
 jobs:
-  test-pipeline:
+  test-and-guardrails:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -22,7 +22,13 @@ jobs:
       - name: Install dependencies
         run: |
           pip install --upgrade pip
-          pip install pytest httpx pydantic
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install fastapi uvicorn pydantic python-dotenv qdrant-client sentence-transformers groq pytest httpx transformers
 
-      - name: Run unit tests
+      - name: Run API & Tone Guardrail Tests
+        env:
+          PYTHONPATH: "."
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          QDRANT_URL: ${{ secrets.QDRANT_URL }}
+          QDRANT_API_KEY: ${{ secrets.QDRANT_API_KEY }}
         run: pytest tests/ -v
