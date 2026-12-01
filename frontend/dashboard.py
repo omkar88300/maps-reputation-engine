@@ -1,4 +1,6 @@
-﻿import streamlit as st
+﻿import os
+import urllib.parse
+import streamlit as st
 import pandas as pd
 from app.schemas import ReviewRequest
 from app.ml_inference import AspectClassifier
@@ -8,48 +10,69 @@ from app.llm_generator import generate_review_response
 st.set_page_config(page_title="Google Maps Reputation Engine", page_icon="⭐", layout="wide")
 
 @st.cache_resource
-def init_engine():
+def load_classifier():
     index_brand_docs()
     return AspectClassifier()
 
-classifier = init_engine()
+classifier = load_classifier()
+
+# --- Sidebar: Custom Business Brand Policy Setup ---
+with st.sidebar:
+    st.header("🏢 Business Profile & Policy")
+    st.caption("Customize recovery rules for any local business (indexed live into Qdrant RAG).")
+    biz_name_cfg = st.text_input("Business Name", value="Koregaon Brew & Bites", key="cfg_biz")
+    tone_cfg = st.selectbox("Brand Voice", ["Warm, empathetic, solution-oriented", "Professional & formal", "Friendly & energetic"])
+    offer_cfg = st.text_area(
+        "Recovery Offer & Escalation Rules",
+        value="For 1-2 star reviews involving service_speed, hygiene, or product_quality, apologize sincerely without excuses and offer a complimentary specialty coffee or dessert voucher on their next visit.",
+        height=130,
+    )
+    if st.button("💾 Save & Index Brand Policy"):
+        os.makedirs("data/brand_knowledge", exist_ok=True)
+        safe_slug = "".join(c.lower() if c.isalnum() else "_" for c in biz_name_cfg).strip("_")
+        policy_path = f"data/brand_knowledge/{safe_slug}_policy.md"
+        with open(policy_path, "w", encoding="utf-8") as f:
+            f.write(f"# {biz_name_cfg} Brand & Recovery Policy\n- Tone: {tone_cfg}\n- Recovery Policy: {offer_cfg}\n")
+        index_brand_docs()
+        st.success(f"Indexed policy for {biz_name_cfg}!")
 
 st.title("⭐ Google Maps Review & Local Reputation Engine")
-st.caption("ML Aspect Classification (DistilBERT) + Brand Policy RAG (Qdrant) + GenAI Reply Synthesis (Groq)")
+st.caption("ML Aspect Classification (DistilBERT) + Brand Policy RAG (Qdrant) + GenAI Reply Synthesis (Gemini)")
 
 tab1, tab2 = st.tabs(["💬 Live Review Responder", "📊 Batch Root-Cause Audit"])
 
 with tab1:
     col1, col2 = st.columns([1, 1])
     with col1:
-        business_name = st.text_input("Business Name", value="Koregaon Brew & Bites")
+        business_name = st.text_input("Business Name", value=biz_name_cfg)
         reviewer_name = st.text_input("Reviewer Name", value="Aarav")
-        rating = st.slider("Star Rating", 1, 5, 2)
+        rating = st.slider("Star Rating", 1, 5, 1)
         review_text = st.text_area(
-            "Google Maps Review Text",
+            "Customer Google Review",
             value="Waited 40 minutes for cold coffee and the table was sticky.",
             height=120,
         )
         analyze_btn = st.button("Generate Reply & Alert", type="primary")
 
     with col2:
-        if analyze_btn and review_text.strip():
-            with st.spinner("Analyzing sentiment, retrieving brand rules & drafting reply..."):
+        if analyze_btn:
+            with st.spinner("Running DistilBERT + Qdrant RAG + Gemini..."):
                 req = ReviewRequest(
                     business_name=business_name,
                     reviewer_name=reviewer_name,
                     rating=rating,
                     review_text=review_text,
                 )
-                aspects, urgency = classifier.predict(req.review_text, req.rating)
+                aspects = classifier.predict_aspects(req.review_text)
+                urgency = classifier.compute_urgency(req.rating, aspects)
                 context = retrieve_brand_context(f"{req.business_name} {req.review_text}")
                 result = generate_review_response(req, aspects, urgency, context)
 
-            st.subheader("1. ML Aspect & Urgency Detection")
-            st.write(f"**Urgency:** {result.urgency} | **Detected Issues:** {', '.join(result.aspects)}")
+            st.subheader("1. Aspect & Urgency Classifier")
+            st.write(f"**Detected Aspects:** `{', '.join(result.aspects)}` | **Urgency:** `{result.urgency}`")
 
-            st.subheader("2. Ready-to-Post Google Maps Reply")
-            st.success(result.public_reply)
+            st.subheader("2. Ready-to-Post Google Maps Reply (Click top-right icon to copy)")
+            st.code(result.public_reply, language=None)
 
             st.subheader("3. Owner WhatsApp Alert")
             if result.urgency == "High":
@@ -57,18 +80,67 @@ with tab1:
             else:
                 st.info(result.owner_whatsapp_alert)
 
+            wa_url = f"https://wa.me/?text={urllib.parse.quote(result.owner_whatsapp_alert)}"
+            st.link_button("📲 Send Alert via WhatsApp", wa_url)
+
 with tab2:
-    st.subheader("Monthly Operational Complaint Breakdown")
+    st.subheader("Monthly Operational Complaint Breakdown & Batch Reply Generator")
     uploaded = st.file_uploader("Upload Google Maps Reviews CSV (columns: reviewer_name, rating, review_text)", type=["csv"])
     df = pd.read_csv(uploaded) if uploaded else pd.read_csv("data/sample_reviews.csv")
-
     st.dataframe(df, use_container_width=True)
 
-    if st.button("Run Root-Cause Audit"):
-        all_aspects = []
-        for _, row in df.iterrows():
-            aspects, _ = classifier.predict(str(row["review_text"]), int(row["rating"]))
-            all_aspects.extend(aspects)
+    generate_all_replies = st.checkbox("Also draft AI replies & WhatsApp alerts for every row in CSV", value=False)
 
-        counts = pd.Series(all_aspects).value_counts()
-        st.bar_chart(counts)
+    if st.button("Run Root-Cause Audit", type="primary"):
+        aspect_counts = {}
+        enriched_rows = []
+        progress = st.progress(0)
+
+        for idx, row in df.iterrows():
+            rev_text = str(row["review_text"])
+            rev_rating = int(row["rating"])
+            rev_name = str(row.get("reviewer_name", "Customer"))
+
+            aspects = classifier.predict_aspects(rev_text)
+            urgency = classifier.compute_urgency(rev_rating, aspects)
+            for a in aspects:
+                aspect_counts[a] = aspect_counts.get(a, 0) + 1
+
+            reply_text = ""
+            alert_text = ""
+            if generate_all_replies:
+                req = ReviewRequest(
+                    business_name=biz_name_cfg,
+                    reviewer_name=rev_name,
+                    rating=rev_rating,
+                    review_text=rev_text,
+                )
+                ctx = retrieve_brand_context(f"{biz_name_cfg} {rev_text}")
+                res = generate_review_response(req, aspects, urgency, ctx)
+                reply_text = res.public_reply
+                alert_text = res.owner_whatsapp_alert
+
+            enriched_rows.append({
+                "reviewer_name": rev_name,
+                "rating": rev_rating,
+                "review_text": rev_text,
+                "detected_aspects": ", ".join(aspects),
+                "urgency": urgency,
+                "drafted_reply": reply_text,
+                "owner_alert": alert_text,
+            })
+            progress.progress((idx + 1) / len(df))
+
+        chart_df = pd.DataFrame(
+            list(aspect_counts.items()), columns=["Operational Issue", "Complaint Count"]
+        ).sort_values("Complaint Count", ascending=False)
+        st.bar_chart(chart_df.set_index("Operational Issue"))
+
+        audit_df = pd.DataFrame(enriched_rows)
+        st.dataframe(audit_df, use_container_width=True)
+        st.download_button(
+            "⬇️ Download Full Audit & Replies (CSV)",
+            data=audit_df.to_csv(index=False).encode("utf-8"),
+            file_name="reputation_audit_report.csv",
+            mime="text/csv",
+        )
