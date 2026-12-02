@@ -24,17 +24,20 @@ if "batch_reviews_df" not in st.session_state:
 with st.sidebar:
     st.header("🏢 Business Profile & Policy")
     st.caption("Customize recovery rules for any local business (indexed live into Qdrant RAG).")
-    biz_name_cfg = st.text_input("Business Name", value="Koregaon Brew & Bites", key="cfg_biz")
-    tone_cfg = st.selectbox(
-        "Brand Voice",
-        ["Warm, empathetic, solution-oriented", "Professional & formal", "Friendly & energetic"],
-    )
-    offer_cfg = st.text_area(
-        "Recovery Offer & Escalation Rules",
-        value="For 1-2 star reviews involving service_speed, hygiene, or product_quality, apologize sincerely without excuses and offer a complimentary specialty coffee or dessert voucher on their next visit.",
-        height=130,
-    )
-    if st.button("💾 Save & Index Brand Policy"):
+    with st.form("policy_form", enter_to_submit=True):
+        biz_name_cfg = st.text_input("Business Name", value="Koregaon Brew & Bites")
+        tone_cfg = st.selectbox(
+            "Brand Voice",
+            ["Warm, empathetic, solution-oriented", "Professional & formal", "Friendly & energetic"],
+        )
+        offer_cfg = st.text_area(
+            "Recovery Offer & Escalation Rules",
+            value="For 1-2 star reviews involving service_speed, hygiene, or product_quality, apologize sincerely without excuses and offer a complimentary specialty coffee or dessert voucher on their next visit.",
+            height=130,
+        )
+        save_policy = st.form_submit_button("💾 Save & Index Brand Policy")
+
+    if save_policy:
         os.makedirs("data/brand_knowledge", exist_ok=True)
         safe_slug = "".join(c.lower() if c.isalnum() else "_" for c in biz_name_cfg).strip("_")
         policy_path = f"data/brand_knowledge/{safe_slug}_policy.md"
@@ -51,15 +54,15 @@ tab1, tab2 = st.tabs(["💬 Live Review Responder", "📊 Batch Root-Cause Audit
 with tab1:
     col1, col2 = st.columns([1, 1])
     with col1:
-        business_name = st.text_input("Business Name", value=biz_name_cfg)
-        reviewer_name = st.text_input("Reviewer Name", value="Aarav")
-        rating = st.slider("Star Rating", 1, 5, 1)
-        review_text = st.text_area(
-            "Customer Google Review",
-            value="Waited 40 minutes for cold coffee and the table was sticky.",
-            height=120,
-        )
-        analyze_btn = st.button("Generate Reply & Alert", type="primary")
+        with st.form("live_review_form", enter_to_submit=True):
+            business_name = st.text_input("Business Name", value=biz_name_cfg)
+            reviewer_name = st.text_input("Reviewer Name", value="Aarav")
+            rating = st.slider("Star Rating", 1, 5, 1)
+            review_text = st.text_input(
+                "Customer Google Review (Press Enter to generate & save)",
+                value="Waited 40 minutes for cold coffee and the table was sticky.",
+            )
+            analyze_btn = st.form_submit_button("Generate Reply & Alert", type="primary")
 
     with col2:
         if analyze_btn:
@@ -98,7 +101,7 @@ with tab1:
 
             wa_url = f"https://wa.me/?text={urllib.parse.quote(result.owner_whatsapp_alert)}"
             st.link_button("📲 Send Alert via WhatsApp", wa_url)
-            st.caption("✅ Synced to Tab 2 (Batch Root-Cause Audit) automatically.")
+            st.caption("✅ Automatically saved & synced to Tab 2 (Batch Root-Cause Audit).")
 
 with tab2:
     st.subheader("Monthly Operational Complaint Breakdown & Batch Reply Generator")
