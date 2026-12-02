@@ -12,3 +12,5 @@ google-genai
 streamlit
 pytest
 httpx
+
+plotly
