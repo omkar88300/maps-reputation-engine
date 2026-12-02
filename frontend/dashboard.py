@@ -16,12 +16,19 @@ def load_classifier():
 
 classifier = load_classifier()
 
+# Shared session state so Tab 1 live reviews immediately appear in Tab 2 Batch Audit
+if "batch_reviews_df" not in st.session_state:
+    st.session_state.batch_reviews_df = pd.read_csv("data/sample_reviews.csv")
+
 # --- Sidebar: Custom Business Brand Policy Setup ---
 with st.sidebar:
     st.header("🏢 Business Profile & Policy")
     st.caption("Customize recovery rules for any local business (indexed live into Qdrant RAG).")
     biz_name_cfg = st.text_input("Business Name", value="Koregaon Brew & Bites", key="cfg_biz")
-    tone_cfg = st.selectbox("Brand Voice", ["Warm, empathetic, solution-oriented", "Professional & formal", "Friendly & energetic"])
+    tone_cfg = st.selectbox(
+        "Brand Voice",
+        ["Warm, empathetic, solution-oriented", "Professional & formal", "Friendly & energetic"],
+    )
     offer_cfg = st.text_area(
         "Recovery Offer & Escalation Rules",
         value="For 1-2 star reviews involving service_speed, hygiene, or product_quality, apologize sincerely without excuses and offer a complimentary specialty coffee or dessert voucher on their next visit.",
@@ -67,6 +74,16 @@ with tab1:
                 context = retrieve_brand_context(f"{req.business_name} {req.review_text}")
                 result = generate_review_response(req, aspects, urgency, context)
 
+                # Sync live review to Tab 2 Batch Audit DataFrame
+                new_row = pd.DataFrame([{
+                    "reviewer_name": reviewer_name,
+                    "rating": rating,
+                    "review_text": review_text,
+                }])
+                st.session_state.batch_reviews_df = pd.concat(
+                    [st.session_state.batch_reviews_df, new_row], ignore_index=True
+                )
+
             st.subheader("1. Aspect & Urgency Classifier")
             st.write(f"**Detected Aspects:** `{', '.join(result.aspects)}` | **Urgency:** `{result.urgency}`")
 
@@ -81,11 +98,12 @@ with tab1:
 
             wa_url = f"https://wa.me/?text={urllib.parse.quote(result.owner_whatsapp_alert)}"
             st.link_button("📲 Send Alert via WhatsApp", wa_url)
+            st.caption("✅ Synced to Tab 2 (Batch Root-Cause Audit) automatically.")
 
 with tab2:
     st.subheader("Monthly Operational Complaint Breakdown & Batch Reply Generator")
     uploaded = st.file_uploader("Upload Google Maps Reviews CSV (columns: reviewer_name, rating, review_text)", type=["csv"])
-    df = pd.read_csv(uploaded) if uploaded else pd.read_csv("data/sample_reviews.csv")
+    df = pd.read_csv(uploaded) if uploaded else st.session_state.batch_reviews_df
     st.dataframe(df, use_container_width=True)
 
     generate_all_replies = st.checkbox("Also draft AI replies & WhatsApp alerts for every row in CSV", value=False)
