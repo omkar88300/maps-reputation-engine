@@ -1,6 +1,7 @@
 import os
 import urllib.parse
 import streamlit as st
+import streamlit.components.v1 as components
 import pandas as pd
 from app.schemas import ReviewRequest
 from app.ml_inference import AspectClassifier
@@ -60,11 +61,49 @@ with tab1:
         reviewer_name = st.text_input("Reviewer Name", value="Aarav")
         rating = st.slider("Star Rating", 1, 5, 1)
         review_text = st.text_input(
-            "Customer Google Review (Type & press Enter to generate & save)",
+            "Customer Google Review (Press Enter to generate & save)",
             value="Waited 40 minutes for cold coffee and the table was sticky.",
             on_change=_on_review_enter,
         )
         analyze_btn = st.button("Generate Reply & Alert", type="primary")
+
+    # Keyboard Enter-key flow: Business Name -> Reviewer Name -> Customer Google Review -> Submit
+    components.html(
+        """
+        <script>
+        (function() {
+            const doc = window.parent.document;
+            function attachEnterFlow() {
+                const mainSection = doc.querySelector('section.main') || doc;
+                const inputs = Array.from(mainSection.querySelectorAll('input[type="text"]'));
+                // Expected order in Tab 1: [0] Business Name, [1] Reviewer Name, [2] Customer Google Review
+                if (inputs.length >= 3) {
+                    inputs[0].onkeydown = function(e) {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            inputs[1].focus();
+                            inputs[1].select();
+                        }
+                    };
+                    inputs[1].onkeydown = function(e) {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            inputs[2].focus();
+                            inputs[2].select();
+                        }
+                    };
+                }
+            }
+            attachEnterFlow();
+            setTimeout(attachEnterFlow, 400);
+            setTimeout(attachEnterFlow, 1000);
+        })();
+        </script>
+        """,
+        height=0,
+    )
 
     should_run = analyze_btn or st.session_state.trigger_review_submit
     if should_run:
