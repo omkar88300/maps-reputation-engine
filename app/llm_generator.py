@@ -2,7 +2,7 @@ import os
 import time
 from dotenv import load_dotenv
 from google import genai
-from app.schemas import ReviewRequest, ReviewResponse
+from app.schemas import ReviewRequest, ReviewAnalysisResponse
 
 load_dotenv(override=True)
 
@@ -27,8 +27,8 @@ def _call_gemini(prompt: str) -> str:
                     return resp.text.strip()
             except Exception as err:
                 last_err = err
-                time.sleep(0.6)
-    raise RuntimeError(f"All Gemini models failed: {last_err}")
+                time.sleep(0.5)
+    raise RuntimeError(f"Gemini call failed: {last_err}")
 
 
 def generate_review_response(
@@ -36,44 +36,46 @@ def generate_review_response(
     aspects: list[str],
     urgency: str,
     brand_context: str,
-) -> ReviewResponse:
+) -> ReviewAnalysisResponse:
     aspect_str = ", ".join(aspects) if aspects else "general_feedback"
 
     if req.rating >= 4:
         goal_instruction = (
             "The customer left a positive 4 or 5-star review. Write a warm, enthusiastic, "
-            "personalized thank-you reply referencing what they liked and inviting them back soon. "
+            "personalized thank-you reply referencing the exact detail they praised and inviting them back soon. "
             "Do NOT apologize unless they mentioned a minor issue."
         )
     else:
         goal_instruction = (
-            "The customer left a negative/mixed 1 to 3-star review. Apologize sincerely without making excuses, "
-            "acknowledge their specific complaint aspects, and apply the exact recovery offer from the Brand Policy below."
+            "The customer left a negative/mixed 1 to 3-star review. Apologize sincerely without excuses, "
+            "explicitly reference the exact issue from their review text, and apply the recovery offer from the Brand Policy."
         )
 
     prompt = f"""You are the Customer Experience Manager for "{req.business_name}".
-Write a concise, natural, human-sounding public Google Maps reply (2-4 sentences, under 75 words) to the customer review below.
+Write a unique, natural, human-sounding public Google Maps reply (2-4 sentences, under 75 words) tailored specifically to this customer's review.
 
 Customer Name: {req.reviewer_name}
 Star Rating: {req.rating}/5
 Detected Issue Aspects: {aspect_str}
-Customer Review: "{req.review_text}"
+Exact Customer Review: "{req.review_text}"
 
 Brand & Recovery Policy Context:
 {brand_context}
 
-Instructions:
+Rules:
 - {goal_instruction}
+- Directly mention a specific detail from "{req.review_text}" so every reply is unique.
 - Address {req.reviewer_name} by first name.
-- Never sound robotic, never use placeholders like [Owner Name], and do not repeat the prompt.
+- Never use generic boilerplate or placeholders like [Owner Name].
 - Output ONLY the final public reply text."""
 
     try:
         public_reply = _call_gemini(prompt)
-    except Exception:
+    except Exception as exc:
+        print(f"[LLM WARNING] Falling back because: {exc}")
         if req.rating >= 4:
             public_reply = (
-                f"Thank you so much, {req.reviewer_name}! We are thrilled you had a great experience at "
+                f"Thank you so much, {req.reviewer_name}! We are thrilled you enjoyed your visit to "
                 f"{req.business_name} and look forward to welcoming you back soon."
             )
         else:
@@ -98,10 +100,7 @@ Instructions:
             f"Highlights: {aspect_str}"
         )
 
-    return ReviewResponse(
-        business_name=req.business_name,
-        reviewer_name=req.reviewer_name,
-        rating=req.rating,
+    return ReviewAnalysisResponse(
         aspects=aspects,
         urgency=urgency,
         public_reply=public_reply,
