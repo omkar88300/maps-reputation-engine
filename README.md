@@ -1,4 +1,4 @@
-﻿# Google Maps Review & Local Reputation Growth Engine
+# Google Maps Review & Local Reputation Growth Engine
 
 An end-to-end **ML + RAG + GenAI** reputation management platform that classifies incoming Google Maps customer reviews by operational aspect and urgency, drafts brand-aligned SEO replies using **RAG**, alerts business owners on high-urgency complaints, and generates monthly root-cause analytics.
 
@@ -10,8 +10,8 @@ An end-to-end **ML + RAG + GenAI** reputation management platform that classifie
 - **CI/CD & Guardrails:** `GitHub Actions` running automated `pytest` API schema and tone/toxicity guardrail tests on every push.
 
 ## Quickstart (Local)
-1. Clone the repository: `git clone [https://github.com/omkar88300/maps-reputation-engine.git](https://github.com/omkar88300/maps-reputation-engine.git)`
+1. Clone the repository: `git clone [https://github.com/omkarbhisade16/maps-reputation-engine.git](https://github.com/omkarbhisade16/maps-reputation-engine.git)`
 2. Create and activate a virtual environment: `python -m venv venv` then `venv\Scripts\activate`
 3. Install dependencies: `pip install -r requirements.txt`
-4. Add `GROQ_API_KEY`, `QDRANT_URL`, and `QDRANT_API_KEY` to a `.env` file
+4. Add `GEMINI_API_KEY`, `QDRANT_URL`, and `QDRANT_API_KEY` to a `.env` file
 5. Run the dashboard: `$env:PYTHONPATH="."; streamlit run frontend/dashboard.py`
