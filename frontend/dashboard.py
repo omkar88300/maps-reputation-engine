@@ -31,8 +31,9 @@ with st.sidebar:
     st.caption("Customize recovery rules for any local business (indexed live into Qdrant RAG).")
     biz_name_cfg = st.text_input("Sidebar Business Name", value="Koregaon Brew & Bites", key="cfg_biz")
     tone_cfg = st.selectbox(
-        "Brand Voice",
+        "Brand Voice (Select or type your own)",
         ["Warm, empathetic, solution-oriented", "Professional & formal", "Friendly & energetic"],
+        accept_new_options=True,
     )
     offer_cfg = st.text_area(
         "Recovery Offer & Escalation Rules",
