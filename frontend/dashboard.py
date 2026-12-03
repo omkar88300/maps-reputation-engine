@@ -7,19 +7,18 @@ from app.schemas import ReviewRequest
 from app.ml_inference import AspectClassifier
 from app.rag_pipeline import index_brand_docs, retrieve_brand_context
 from app.llm_generator import generate_review_response
+from app.database import init_db, save_review, load_all_reviews
 
 st.set_page_config(page_title="Google Maps Reputation Engine", page_icon="⭐", layout="wide")
 
 @st.cache_resource
 def load_classifier():
+    init_db()
     index_brand_docs()
     return AspectClassifier()
 
 classifier = load_classifier()
 
-# Shared session state so Tab 1 live reviews immediately appear in Tab 2 Batch Audit
-if "batch_reviews_df" not in st.session_state:
-    st.session_state.batch_reviews_df = pd.read_csv("data/sample_reviews.csv")
 if "trigger_review_submit" not in st.session_state:
     st.session_state.trigger_review_submit = False
 
@@ -30,7 +29,7 @@ def _on_review_enter():
 with st.sidebar:
     st.header("🏢 Business Profile & Policy")
     st.caption("Customize recovery rules for any local business (indexed live into Qdrant RAG).")
-    biz_name_cfg = st.text_input("Business Name", value="Koregaon Brew & Bites", key="cfg_biz")
+    biz_name_cfg = st.text_input("Sidebar Business Name", value="Koregaon Brew & Bites", key="cfg_biz")
     tone_cfg = st.selectbox(
         "Brand Voice",
         ["Warm, empathetic, solution-oriented", "Professional & formal", "Friendly & energetic"],
@@ -50,7 +49,7 @@ with st.sidebar:
         st.success(f"Indexed policy for {biz_name_cfg}!")
 
 st.title("⭐ Google Maps Review & Local Reputation Engine")
-st.caption("ML Aspect Classification (DistilBERT) + Brand Policy RAG (Qdrant) + GenAI Reply Synthesis (Gemini)")
+st.caption("ML Aspect Classification (DistilBERT) + Brand Policy RAG (Qdrant) + GenAI Reply Synthesis (Gemini) + SQLite Persistence")
 
 tab1, tab2 = st.tabs(["💬 Live Review Responder", "📊 Batch Root-Cause Audit"])
 
@@ -67,38 +66,37 @@ with tab1:
         )
         analyze_btn = st.button("Generate Reply & Alert", type="primary")
 
-    # Keyboard Enter-key flow: Business Name -> Reviewer Name -> Customer Google Review -> Submit
     components.html(
         """
         <script>
         (function() {
             const doc = window.parent.document;
-            function attachEnterFlow() {
-                const mainSection = doc.querySelector('section.main') || doc;
-                const inputs = Array.from(mainSection.querySelectorAll('input[type="text"]'));
-                // Expected order in Tab 1: [0] Business Name, [1] Reviewer Name, [2] Customer Google Review
-                if (inputs.length >= 3) {
-                    inputs[0].onkeydown = function(e) {
-                        if (e.key === 'Enter') {
+            if (!doc._enterNavAttached) {
+                doc._enterNavAttached = true;
+                doc.addEventListener('keydown', function(e) {
+                    if (e.key !== 'Enter') return;
+                    const active = doc.activeElement;
+                    if (!active || active.tagName !== 'INPUT') return;
+                    const label = active.getAttribute('aria-label') || '';
+                    if (label === 'Business Name') {
+                        const next = doc.querySelector('input[aria-label="Reviewer Name"]');
+                        if (next) {
                             e.preventDefault();
-                            e.stopPropagation();
-                            inputs[1].focus();
-                            inputs[1].select();
+                            e.stopImmediatePropagation();
+                            next.focus();
+                            next.select();
                         }
-                    };
-                    inputs[1].onkeydown = function(e) {
-                        if (e.key === 'Enter') {
+                    } else if (label === 'Reviewer Name') {
+                        const next = doc.querySelector('input[aria-label^="Customer Google Review"]');
+                        if (next) {
                             e.preventDefault();
-                            e.stopPropagation();
-                            inputs[2].focus();
-                            inputs[2].select();
+                            e.stopImmediatePropagation();
+                            next.focus();
+                            next.select();
                         }
-                    };
-                }
+                    }
+                }, true);
             }
-            attachEnterFlow();
-            setTimeout(attachEnterFlow, 400);
-            setTimeout(attachEnterFlow, 1000);
         })();
         </script>
         """,
@@ -111,7 +109,7 @@ with tab1:
 
     with col2:
         if should_run and review_text.strip():
-            with st.spinner("Running DistilBERT + Qdrant RAG + Gemini..."):
+            with st.spinner("Running DistilBERT + Qdrant RAG + Gemini & saving to SQLite..."):
                 req = ReviewRequest(
                     business_name=business_name,
                     reviewer_name=reviewer_name,
@@ -122,14 +120,15 @@ with tab1:
                 context = retrieve_brand_context(f"{req.business_name} {req.review_text}")
                 result = generate_review_response(req, aspects, urgency, context)
 
-                # Sync live review to Tab 2 Batch Audit DataFrame
-                new_row = pd.DataFrame([{
-                    "reviewer_name": reviewer_name,
-                    "rating": rating,
-                    "review_text": review_text,
-                }])
-                st.session_state.batch_reviews_df = pd.concat(
-                    [st.session_state.batch_reviews_df, new_row], ignore_index=True
+                save_review(
+                    business_name=business_name,
+                    reviewer_name=reviewer_name,
+                    rating=rating,
+                    review_text=review_text,
+                    aspects=result.aspects,
+                    urgency=result.urgency,
+                    public_reply=result.public_reply,
+                    owner_alert=result.owner_whatsapp_alert,
                 )
 
             st.subheader("1. Aspect & Urgency Classifier")
@@ -146,12 +145,12 @@ with tab1:
 
             wa_url = f"https://wa.me/?text={urllib.parse.quote(result.owner_whatsapp_alert)}"
             st.link_button("📲 Send Alert via WhatsApp", wa_url)
-            st.caption("✅ Automatically saved & synced to Tab 2 (Batch Root-Cause Audit).")
+            st.caption("✅ Saved permanently to SQLite (`data/reputation.db`) & synced to Tab 2.")
 
 with tab2:
     st.subheader("Monthly Operational Complaint Breakdown & Batch Reply Generator")
     uploaded = st.file_uploader("Upload Google Maps Reviews CSV (columns: reviewer_name, rating, review_text)", type=["csv"])
-    df = pd.read_csv(uploaded) if uploaded else st.session_state.batch_reviews_df
+    df = pd.read_csv(uploaded) if uploaded else load_all_reviews()
     st.dataframe(df, use_container_width=True)
 
     generate_all_replies = st.checkbox("Also draft AI replies & WhatsApp alerts for every row in CSV", value=False)
