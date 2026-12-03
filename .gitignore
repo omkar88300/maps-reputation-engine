@@ -225,3 +225,7 @@ __marimo__/
 z_Documentation/
 
 data/reputation.db
+
+data/brand_knowledge/*
+!data/brand_knowledge/.gitkeep
+start_app.bat
