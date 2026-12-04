@@ -84,3 +84,10 @@ def clear_custom_reviews() -> None:
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute("DELETE FROM reviews")
         conn.commit()
+
+def clear_custom_reviews() -> None:
+    init_db()
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute('DELETE FROM reviews')
+        conn.commit()
+
