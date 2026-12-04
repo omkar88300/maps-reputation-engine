@@ -1,17 +1,17 @@
-# Google Maps Review & Local Reputation Growth Engine
+# Google Maps Review & Local Reputation Engine
 
-An end-to-end **ML + RAG + GenAI** reputation management platform that classifies incoming Google Maps customer reviews by operational aspect and urgency, drafts brand-aligned SEO replies using **RAG**, alerts business owners on high-urgency complaints, and generates monthly root-cause analytics.
+**Live Cloud Demo:** https://maps-reputation-engine-dlg3hhzhuwe5kpnsgfvxnn.streamlit.app/
 
-## Architecture & Tech Stack
-- **ML Aspect & Urgency Classifier:** Fine-tuned `DistilBERT` (`PyTorch` / `Hugging Face Transformers`) detecting `service_speed`, `staff_behavior`, `product_quality`, `pricing`, and `hygiene`.
-- **Brand Policy RAG:** `Qdrant` vector database + `all-MiniLM-L6-v2` embeddings indexing business menus, brand voice rules, and recovery offers.
-- **GenAI Structured Synthesis:** `Groq` (`Llama-3.3-70B`) with `Pydantic` JSON validation for public SEO replies and owner WhatsApp alerts.
-- **Backend & UI:** `FastAPI` REST API + `Streamlit` interactive responder & CSV root-cause audit dashboard.
-- **CI/CD & Guardrails:** `GitHub Actions` running automated `pytest` API schema and tone/toxicity guardrail tests on every push.
+An end-to-end AI reputation management platform for local businesses combining **DistilBERT Aspect Classification**, **Qdrant Vector RAG**, **Google Gemini 3.5 Flash-Lite**, **Multilingual Hinglish/Marathi Review Support**, and **SQLite Persistence**.
+
+## Key Features
+- **Multilingual Aspect & Urgency Classification:** Detects service_speed, hygiene, product_quality, pricing, and staff_behavior across English, Marathi, and Hinglish reviews.
+- **Live Brand Policy RAG (Qdrant):** Indexes custom brand voice and recovery voucher rules on the fly.
+- **Language-Mirrored AI Replies & Escalation Alerts:** Generates polite public Google Maps replies in the reviewer's language alongside 1-click WhatsApp owner escalation alerts.
+- **Executive KPI Dashboard & SQLite Persistence:** Tracks total reviews, average star rating, critical (1-2 star) counts, and downloadable CSV root-cause audits.
 
 ## Quickstart (Local)
-1. Clone the repository: `git clone [https://github.com/omkarbhisade16/maps-reputation-engine.git](https://github.com/omkarbhisade16/maps-reputation-engine.git)`
-2. Create and activate a virtual environment: `python -m venv venv` then `venv\Scripts\activate`
-3. Install dependencies: `pip install -r requirements.txt`
-4. Add `GEMINI_API_KEY`, `QDRANT_URL`, and `QDRANT_API_KEY` to a `.env` file
-5. Run the dashboard: `$env:PYTHONPATH="."; streamlit run frontend/dashboard.py`
+```bash
+pip install -r requirements.txt
+streamlit run frontend/dashboard.py
+```
