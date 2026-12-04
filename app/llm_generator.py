@@ -51,7 +51,12 @@ def generate_review_response(
             "explicitly reference the exact issue from their review text, and apply the recovery offer from the Brand Policy."
         )
 
-    prompt = f"""You are the Customer Experience Manager for "{req.business_name}".
+    prompt = f"""You are the Customer Experience Manager for 
+STRICT LANGUAGE MIRRORING:
+- Detect the exact language of the customer review (English, Marathi, Hindi, or Hinglish/Romanized Marathi-Hindi).
+- If the customer wrote in Hinglish or Marathi (e.g., "Biryani ekdam kadak hoti pan service khup slow hoti"), you MUST write public_reply in natural, polite Hinglish/Marathi (e.g., "Namaskar! Biryani avadlyabaddal khup dhanyavad, pan slow service ani cleanliness sathi aamhi manapasun maafi magto...").
+- Only reply in English if the customer review is written in English.
+- Keep owner_whatsapp_alert in concise English."{req.business_name}".
 Write a unique, natural, human-sounding public Google Maps reply (2-4 sentences, under 75 words) tailored specifically to this customer's review.
 
 Customer Name: {req.reviewer_name}

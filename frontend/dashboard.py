@@ -159,7 +159,20 @@ with tab2:
     st.subheader("Monthly Operational Complaint Breakdown & Batch Reply Generator")
     uploaded = st.file_uploader("Upload Google Maps Reviews CSV (columns: reviewer_name, rating, review_text)", type=["csv"])
     df = pd.read_csv(uploaded) if uploaded else load_all_reviews()
+
+    # Executive KPIs
+    total_revs = len(df)
+    avg_rating = round(float(df["rating"].mean()), 2) if total_revs else 0.0
+    low_ratings = int((df["rating"] <= 2).sum()) if total_revs else 0
+    k1, k2, k3 = st.columns(3)
+    k1.metric("Total Tracked Reviews", f"{total_revs}")
+    k2.metric("Average Star Rating", f"{avg_rating} / 5.0")
+    k3.metric("Critical (1-2 Star) Reviews", f"{low_ratings}")
+
     st.dataframe(df, use_container_width=True)
+    if uploaded is None and st.button("🧹 Clear Live Saved Reviews (Keep Default 5)"):
+        clear_custom_reviews()
+        st.rerun()
 
     generate_all_replies = st.checkbox("Also draft AI replies & WhatsApp alerts for every row in CSV", value=False)
 

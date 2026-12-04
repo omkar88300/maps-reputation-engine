@@ -78,3 +78,9 @@ def load_all_reviews() -> pd.DataFrame:
     if db_df.empty:
         return base_df
     return pd.concat([base_df, db_df], ignore_index=True)
+
+def clear_custom_reviews() -> None:
+    init_db()
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("DELETE FROM reviews")
+        conn.commit()
