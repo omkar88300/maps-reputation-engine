@@ -1,3 +1,4 @@
+import plotly.express as px
 import os
 import sys
 from pathlib import Path
@@ -65,11 +66,23 @@ with tab1:
     col1, col2 = st.columns([1, 1])
     with col1:
         business_name = st.text_input("Business Name", value=biz_name_cfg)
+    st.caption("⚡ Quick Demo Presets (1-Click Fill):")
+    p1, p2, p3 = st.columns(3)
+    if p1.button("😡 1-Star Hinglish"):
+        st.session_state["preset_rev"] = "Biryani ekdam kadak hoti pan service khup slow hoti ani table ghaan hota"
+        st.session_state["preset_rat"] = 1
+    if p2.button("⚠️ 2-Star Hygiene"):
+        st.session_state["preset_rev"] = "Washroom was dirty and plates were not cleaned properly"
+        st.session_state["preset_rat"] = 2
+    if p3.button("⭐ 5-Star Happy"):
+        st.session_state["preset_rev"] = "Amazing cold brew and super friendly staff! Best cafe in Pune."
+        st.session_state["preset_rat"] = 5
+
         reviewer_name = st.text_input("Reviewer Name", value="Aarav")
         rating = st.slider("Star Rating", 1, 5, 1)
         review_text = st.text_input(
             "Customer Google Review (Press Enter to generate & save)",
-            value="Waited 40 minutes for cold coffee and the table was sticky.",
+            value=st.session_state.get("preset_rev", "Waited 40 minutes for cold coffee and the table was sticky."),
             on_change=_on_review_enter,
         )
         analyze_btn = st.button("Generate Reply & Alert", type="primary")
@@ -168,6 +181,21 @@ with tab2:
     k1.metric("Total Tracked Reviews", f"{total_revs}")
     k2.metric("Average Star Rating", f"{avg_rating} / 5.0")
     k3.metric("Critical (1-2 Star) Reviews", f"{low_ratings}")
+
+    if total_revs > 0 and "rating" in df.columns:
+        rating_counts = df["rating"].value_counts().sort_index().reset_index()
+        rating_counts.columns = ["Star Rating", "Count"]
+        rating_counts["Star Rating"] = rating_counts["Star Rating"].astype(str) + " ⭐"
+        fig = px.bar(
+            rating_counts,
+            x="Star Rating",
+            y="Count",
+            title="Star Rating Distribution (Live + Historical)",
+            color="Star Rating",
+            height=260,
+        )
+        fig.update_layout(showlegend=False, margin=dict(l=10, r=10, t=35, b=10))
+        st.plotly_chart(fig, use_container_width=True)
 
     st.dataframe(df, use_container_width=True)
     if uploaded is None and st.button("🧹 Clear Live Saved Reviews (Keep Default 5)"):
