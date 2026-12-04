@@ -1,4 +1,4 @@
-﻿import os
+import os
 import torch
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 
@@ -23,11 +23,11 @@ class AspectClassifier:
         else:
             t = text.lower()
             aspects = []
-            if any(w in t for w in ["wait", "slow", "late", "minutes", "forever"]): aspects.append("service_speed")
+            if any(w in t for w in ["wait", "slow", "late", "khup slow", "vel lagla", "deri", "minutes", "forever"]): aspects.append("service_speed")
             if any(w in t for w in ["rude", "staff", "reception", "manager"]): aspects.append("staff_behavior")
             if any(w in t for w in ["cold", "stale", "taste", "quality", "bad"]): aspects.append("product_quality")
-            if any(w in t for w in ["price", "expensive", "overcharged", "cost"]): aspects.append("pricing")
-            if any(w in t for w in ["dirty", "sticky", "washroom", "hygiene", "clean"]): aspects.append("hygiene")
+            if any(w in t for w in ["price", "expensive", "mahag", "mehenga", "overcharged", "cost"]): aspects.append("pricing")
+            if any(w in t for w in ["dirty", "ghaan", "ganda", "स्वच्छ", "sticky", "washroom", "hygiene", "clean"]): aspects.append("hygiene")
 
         if not aspects:
             aspects = ["general_feedback"]
