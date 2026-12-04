@@ -14,7 +14,7 @@ from app.schemas import ReviewRequest
 from app.ml_inference import AspectClassifier
 from app.rag_pipeline import index_brand_docs, retrieve_brand_context
 from app.llm_generator import generate_review_response
-from app.database import init_db, save_review, load_all_reviews
+from app.database import clear_custom_reviews, init_db, load_all_reviews, save_review
 
 st.set_page_config(page_title="Google Maps Reputation Engine", page_icon="⭐", layout="wide")
 
